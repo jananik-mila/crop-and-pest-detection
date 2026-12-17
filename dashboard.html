@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop & Pest Detection Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="static/css/dashboard.css">
+    <style>
+        #toast-container {
+            position: fixed;
+            top: 88px;
+            right: 20px;
+            z-index: 1100;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            pointer-events: none;
+        }
+
+        .toast-message {
+            min-width: 260px;
+            max-width: 360px;
+            padding: 0.95rem 1rem;
+            border-radius: 12px;
+            color: #fff;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+            opacity: 0;
+            transform: translateY(-8px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            pointer-events: auto;
+            font-weight: 600;
+        }
+
+        .toast-message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast-success { background: #10b981; }
+        .toast-error { background: #ef4444; }
+        .toast-warning { background: #f59e0b; }
+        .toast-info { background: #3b82f6; }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <i class="fas fa-leaf"></i>
+                <span>Crop & Pest Detection</span>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="#" data-tab="pest-detection" class="active">Pest Detection</a></li>
+                <li><a href="#" data-tab="soil-monitoring">Soil Monitoring</a></li>
+                <li><a href="#" data-tab="api-docs">API Docs</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container main-container">
+        <!-- Pest Detection Tab -->
+        <div id="pest-detection" class="tab-content active">
+            <div class="header">
+                <h1><i class="fas fa-bug"></i> Pest Detection System</h1>
+                <p>Upload images, videos, or use your webcam to detect pests</p>
+            </div>
+
+            <!-- Status Bar -->
+            <div id="status-bar" class="status-bar hidden">
+                <span id="status-text"></span>
+            </div>
+
+            <!-- Prediction Results -->
+            <div id="results-container" class="results-container hidden">
+                <div class="result-card">
+                    <div class="result-header">
+                        <h3>Prediction Result</h3>
+                        <button onclick="clearResults()" class="btn-close">×</button>
+                    </div>
+                    <div class="result-body">
+                        <div class="prediction-main">
+                            <h2 id="prediction-name"></h2>
+                            <p id="prediction-confidence"></p>
+                            <p id="prediction-status"></p>
+                            <p id="prediction-time"></p>
+                        </div>
+                        <div class="prediction-details">
+                            <h4>Confidence Scores:</h4>
+                            <div id="all-predictions"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabs: Image, Video, Webcam -->
+            <div class="tabs">
+                <div class="tab-buttons">
+                    <button class="tab-button active" type="button" data-prediction-tab="image">
+                        <i class="fas fa-image"></i> Image Upload
+                    </button>
+                    <button class="tab-button" type="button" data-prediction-tab="video">
+                        <i class="fas fa-video"></i> Video Upload
+                    </button>
+                    <button class="tab-button" type="button" data-prediction-tab="webcam">
+                        <i class="fas fa-camera"></i> Webcam
+                    </button>
+                </div>
+
+                <!-- Image Upload Tab -->
+                <div id="image-tab" class="tab-panel active">
+                    <div class="upload-area" id="image-upload-area">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <h3>Drag & Drop Image Here</h3>
+                        <p>or</p>
+                        <input type="file" id="image-input" accept="image/*" hidden>
+                        <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+                            <button class="btn-primary" type="button" id="select-image-btn">Select Image</button>
+                            <button class="btn-primary" type="button" id="predict-image-btn" disabled>Predict</button>
+                        </div>
+                    </div>
+                    <div id="image-preview" class="preview hidden">
+                        <img id="image-preview-img" src="" alt="Preview">
+                    </div>
+                    <div id="image-result" class="info-box hidden">
+                        <p><strong>Prediction:</strong> <span id="image-prediction">-</span></p>
+                        <p><strong>Confidence:</strong> <span id="image-confidence">-</span></p>
+                        <p><strong>Prediction Time:</strong> <span id="image-prediction-time">-</span></p>
+                        <p id="image-message"></p>
+                    </div>
+                </div>
+
+                <!-- Video Upload Tab -->
+                <div id="video-tab" class="tab-panel">
+                    <div class="upload-area" id="video-upload-area">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <h3>Drag & Drop Video Here</h3>
+                        <p>or</p>
+                        <input type="file" id="video-input" accept="video/*" hidden>
+                        <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+                            <button class="btn-primary" type="button" id="select-video-btn">Select Video</button>
+                            <button class="btn-primary" type="button" id="predict-video-btn" disabled>Predict</button>
+                        </div>
+                    </div>
+                    <div id="video-info" class="info-box hidden">
+                        <p id="video-file-name"></p>
+                    </div>
+                    <div id="video-preview" class="preview hidden">
+                        <video id="video-preview-player" controls style="max-width:100%; width:100%; max-height: 360px; border-radius: 8px;"></video>
+                    </div>
+                    <div id="video-result" class="info-box hidden">
+                        <p><strong>Prediction:</strong> <span id="video-prediction">-</span></p>
+                        <p><strong>Confidence:</strong> <span id="video-confidence">-</span></p>
+                        <p><strong>Processed Frames:</strong> <span id="video-frames">-</span></p>
+                        <p><strong>Prediction Time:</strong> <span id="video-prediction-time">-</span></p>
+                        <p id="video-message"></p>
+                    </div>
+                </div>
+
+                <!-- Webcam Tab -->
+                <div id="webcam-tab" class="tab-panel">
+                    <div class="webcam-controls">
+                        <button class="btn-primary" type="button" id="start-webcam-btn">
+                            <i class="fas fa-play"></i> Start Prediction
+                        </button>
+                        <button class="btn-primary" type="button" id="stop-webcam-btn" disabled>
+                            <i class="fas fa-stop"></i> Stop
+                        </button>
+                        <div class="webcam-settings">
+                            <label>Number of frames: <input type="number" id="webcam-frames" value="10" min="1" max="100"></label>
+                        </div>
+                    </div>
+                    <div id="webcam-status" class="info-box">
+                        <p><strong>Status:</strong> <span id="webcam-status-text">Idle</span></p>
+                        <p><strong>Current Prediction:</strong> <span id="webcam-prediction">-</span></p>
+                        <p><strong>Confidence:</strong> <span id="webcam-confidence">-</span></p>
+                        <p><strong>FPS:</strong> <span id="webcam-fps">0</span></p>
+                        <p><strong>Frame:</strong> <span id="webcam-frame-number">0</span></p>
+                    </div>
+                    <div id="webcam-preview" class="webcam-preview hidden">
+                        <video id="webcam-video" autoplay playsinline muted></video>
+                        <canvas id="webcam-overlay"></canvas>
+                    </div>
+                    <div id="webcam-top3" class="top3-panel hidden"></div>
+                    <div id="webcam-results" class="hidden">
+                        <h3>Webcam Results</h3>
+                        <div id="webcam-predictions"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Soil Monitoring Tab -->
+        <div id="soil-monitoring" class="tab-content">
+            <div class="header">
+                <h1><i class="fas fa-droplet"></i> Soil Moisture Monitoring</h1>
+                <p>Real-time soil moisture level tracking</p>
+            </div>
+
+            <div class="soil-grid">
+                <div class="soil-card">
+                    <h3>Moisture Level</h3>
+                    <div class="moisture-bar">
+                        <div id="soil-moisture-bar" class="moisture-fill" style="width: 65%"></div>
+                    </div>
+                    <p id="soil-moisture-value">65%</p>
+                </div>
+
+                <div class="soil-card">
+                    <h3>Sensor Status</h3>
+                    <div class="status-indicator">
+                        <span class="status-dot active"></span>
+                        <span id="soil-status">Online</span>
+                    </div>
+                    <p>Last update: <span id="soil-updated">Just now</span></p>
+                </div>
+
+                <div class="soil-card">
+                    <h3>Climate</h3>
+                    <p><strong>Temperature:</strong> <span id="soil-temperature">28°C</span></p>
+                    <p><strong>Humidity:</strong> <span id="soil-humidity">70%</span></p>
+                </div>
+
+                <div class="soil-card">
+                    <h3>Recommendations</h3>
+                    <p id="soil-recommendation">Soil Healthy</p>
+                    <p id="soil-api-message"></p>
+                </div>
+
+                <div class="soil-card soil-history-card">
+                    <h3>Recent Readings</h3>
+                    <div id="soil-history-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Docs Tab -->
+        <div id="api-docs" class="tab-content">
+            <div class="header">
+                <h1><i class="fas fa-code"></i> API Documentation</h1>
+                <p>Complete API reference for pest detection endpoints</p>
+            </div>
+
+            <div class="api-docs">
+                <div class="api-endpoint">
+                    <h3><span class="method post">POST</span> /predict/image</h3>
+                    <p>Predict pests/crops from an image file</p>
+                    <pre><code>{
+  "prediction": "beetle",
+  "confidence": 0.85,
+  "is_pest": true
+}</code></pre>
+                </div>
+
+                <div class="api-endpoint">
+                    <h3><span class="method post">POST</span> /predict/video</h3>
+                    <p>Analyze video and detect pests frame by frame</p>
+                    <pre><code>{
+  "predictions": [...],
+  "total_frames": 30,
+  "pest_count": 15
+}</code></pre>
+                </div>
+
+                <div class="api-endpoint">
+                    <h3><span class="method get">GET</span> /predict/webcam</h3>
+                    <p>Capture and analyze frames from webcam</p>
+                    <pre><code>{
+  "predictions": [...],
+  "frame_count": 10
+}</code></pre>
+                </div>
+
+                <div class="api-endpoint">
+                    <h3><span class="method get">GET</span> /health</h3>
+                    <p>Check API health status</p>
+                    <pre><code>{
+  "status": "healthy",
+  "model_loaded": true
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loading-spinner" class="loading-spinner hidden">
+        <div class="spinner"></div>
+        <p id="loading-text">Processing...</p>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="static/js/dashboard.js"></script>
+</body>
+</html>
